@@ -358,7 +358,7 @@ export default function NutritionDiary() {
           {dayError && <div className="alert-error rounded-xl p-3"><p role="alert">{dayError}</p><button type="button" className="mt-2 min-h-11 rounded-lg px-2 text-sm font-bold" onClick={() => setDayReload(current => current + 1)}>Повторить загрузку</button></div>}
           {!loadingDay && !dayError && entries.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-5 text-center text-muted">
             <p>{date ? "Пока ничего не записано." : "Выбери дату дневника."}</p>
-            {date && <a href="#product-catalog" className="mt-3 min-h-11 rounded-xl border border-forest px-4 py-2 text-sm font-bold text-forest">Перейти к продуктам</a>}
+            {date && <a href="#product-catalog" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl border border-forest px-4 py-2 text-sm font-bold text-forest">Перейти к продуктам</a>}
           </div>}
           {mealGroups.map(({ mealName, items }) => <section key={mealName} aria-label={mealName} className="space-y-2">
             <h3 className="font-bold text-forest">{mealName} · {Math.round(nutritionTotals(items).calories)} ккал</h3>

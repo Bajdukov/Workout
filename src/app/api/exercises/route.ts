@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { DEFAULT_EXERCISES } from "@/lib/exerciseCatalog";
 
 export async function GET() {
-  let exercises = await db.exerciseCatalog.findMany({ orderBy: [{ muscle: "asc" }, { name: "asc" }] });
-  if (exercises.length === 0) {
-    await db.exerciseCatalog.createMany({ data: DEFAULT_EXERCISES.map(([name, muscle]) => ({ name, muscle })) });
-    exercises = await db.exerciseCatalog.findMany({ orderBy: [{ muscle: "asc" }, { name: "asc" }] });
-  }
+  const exercises = await db.exerciseCatalog.findMany({ orderBy: [{ muscle: "asc" }, { name: "asc" }] });
   return NextResponse.json({ exercises });
 }
 
