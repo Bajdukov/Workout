@@ -50,7 +50,7 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
     setMonth(dayKey(next).slice(0, 7));
   }
 
-  return <section aria-labelledby="workout-calendar-title" className="mt-6 rounded-2xl bg-white p-3 sm:p-5">
+  return <section aria-labelledby="workout-calendar-title" className="min-w-0 rounded-2xl bg-white p-3 shadow-card sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="workout-calendar-title" className="font-black">Календарь</h2>
       <button type="button" onClick={() => { setMonth(today.slice(0, 7)); onSelect(today); }} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest">Сегодня</button>
@@ -71,7 +71,7 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
         const isToday = today === key;
         return <button key={key} type="button" aria-pressed={selected === key} aria-current={isToday ? "date" : undefined}
           aria-label={`${key}; тренировок: ${entry?.count ?? 0}${phaseLabels ? `; ${phaseLabels}` : ""}`} onClick={() => onSelect(selected === key ? "" : key)}
-          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-slate-200"} ${isToday ? "ring-2 ring-inset ring-[#d68cff]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
+          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-transparent"} ${isToday ? "ring-1 ring-inset ring-[#a78bfa]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
           {index + 1}
           <span className="flex w-full flex-wrap justify-center gap-0.5">
             {markers.map(marker => <PhaseMarker key={marker.label} marker={marker} />)}

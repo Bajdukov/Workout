@@ -271,11 +271,11 @@ export default function NutritionDiary() {
       {notice && <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")} className="min-h-11 min-w-11 shrink-0 rounded-lg">×</button></div>}
       {actionError && <div className="alert-error mt-4 flex items-center justify-between gap-2 rounded-xl px-4 py-2 text-sm"><p role="alert">{actionError}</p><button type="button" aria-label="Скрыть ошибку" onClick={() => setActionError("")} className="min-h-11 min-w-11 shrink-0 rounded-lg">×</button></div>}
 
-      <div role="group" className="mt-6 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] gap-2 sm:flex sm:flex-wrap sm:items-center" aria-label="Выбор даты дневника">
-        <button type="button" aria-label="Предыдущий день" disabled={savingEntry} onClick={() => chooseDay(shiftDay(date, -1))} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m15 18-6-6 6-6" /></svg></button>
-        <input aria-label="Дата дневника" disabled={savingEntry} value={date} onChange={event => chooseDay(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base" />
-        <button type="button" aria-label="Следующий день" disabled={savingEntry} onClick={() => chooseDay(shiftDay(date, 1))} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m9 18 6-6-6-6" /></svg></button>
-        <button type="button" disabled={savingEntry || date === dayKey()} onClick={() => chooseDay(dayKey())} className="col-span-3 min-h-11 rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest sm:col-span-1">Сегодня</button>
+      <div role="group" className="mt-6 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-card sm:inline-flex sm:flex-nowrap sm:items-center" aria-label="Выбор даты дневника">
+        <button type="button" aria-label="Предыдущий день" disabled={savingEntry} onClick={() => chooseDay(shiftDay(date, -1))} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-transparent bg-slate-50 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m15 18-6-6 6-6" /></svg></button>
+        <input aria-label="Дата дневника" disabled={savingEntry} value={date} onChange={event => chooseDay(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-transparent bg-slate-50 px-3 py-2 text-base sm:w-48 sm:flex-none" />
+        <button type="button" aria-label="Следующий день" disabled={savingEntry} onClick={() => chooseDay(shiftDay(date, 1))} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-transparent bg-slate-50 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m9 18 6-6-6-6" /></svg></button>
+        <button type="button" disabled={savingEntry || date === dayKey()} onClick={() => chooseDay(dayKey())} className="col-span-3 min-h-11 rounded-xl border border-transparent bg-mint px-3 py-2 text-sm font-bold text-forest sm:col-span-1">Сегодня</button>
       </div>
 
       <section className="mt-6" aria-labelledby="daily-nutrition">
@@ -291,18 +291,18 @@ export default function NutritionDiary() {
           {GOAL_FIELDS.map(({ key, label, unit }) => {
             const target = goal?.[key] ?? 0;
             const total = totals[key];
-            return <div key={key} className="min-w-0 rounded-2xl bg-white p-4">
+            return <div key={key} className="min-w-0 rounded-2xl bg-white p-4 shadow-card">
               <p className="text-sm text-muted">{label}</p>
               <p className="mt-1 break-words text-lg font-black">{formatNumber(total)} {unit}</p>
               {target > 0 && <>
                 <p className="text-xs text-muted">Цель: {formatNumber(target)} {unit}</p>
-                <progress aria-label={label} max={target} value={Math.min(total, target)} className="mt-2 h-2 w-full accent-[#d68cff]" />
+                <progress aria-label={label} max={target} value={Math.min(total, target)} className="mt-2 h-2 w-full accent-[#a78bfa]" />
                 <p className="mt-1 text-xs text-muted">{total > target ? "Сверх цели" : "Осталось"}: {formatNumber(Math.abs(target - total))} {unit}</p>
               </>}
             </div>;
           })}
         </div>
-        {showGoalForm && <form id="nutrition-goals-form" noValidate onSubmit={event => { event.preventDefault(); void saveGoals(); }} className="mt-4 rounded-2xl bg-white p-4">
+        {showGoalForm && <form id="nutrition-goals-form" noValidate onSubmit={event => { event.preventDefault(); void saveGoals(); }} className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-sm leading-relaxed text-muted">Цели одинаковы для всех дней. Калории рассчитываются по БЖУ. Введи 0, чтобы отключить отдельную цель по БЖУ.</p>
           <fieldset disabled={savingGoal} className="mt-3 grid gap-3 sm:grid-cols-3">
             {MACRO_FIELDS.map(({ key, label, unit }) => <label key={key} className="grid min-w-0 gap-1 text-sm">
@@ -333,7 +333,7 @@ export default function NutritionDiary() {
           <button type="button" disabled={savingEntry} onClick={closeEntry} className="min-h-11 shrink-0 rounded-lg px-2 text-sm text-muted">Закрыть ×</button>
         </div>
         <fieldset disabled={savingEntry} className={`mt-4 grid gap-3 ${editingEntryId ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
-          {editingEntryId && <label className="grid min-w-0 gap-1 text-sm text-muted">Дата записи<input aria-label="Дата записи" value={entryDate} onChange={event => setEntryDate(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base text-[#edf2f7]" /></label>}
+          {editingEntryId && <label className="grid min-w-0 gap-1 text-sm text-muted">Дата записи<input aria-label="Дата записи" value={entryDate} onChange={event => setEntryDate(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base text-[#f1f5f9]" /></label>}
           <label className="grid min-w-0 gap-1 text-sm text-muted">Приём пищи
             <select aria-label="Приём пищи" value={meal} onChange={event => setMeal(event.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base">{MEALS.map(item => <option key={item}>{item}</option>)}</select>
           </label>
@@ -409,7 +409,7 @@ export default function NutritionDiary() {
         </div>
 
         {!loading && !error && results.length > 0 && <p className="mt-4 text-sm text-muted">{results.length > PRODUCT_PREVIEW_LIMIT ? `Показаны первые ${PRODUCT_PREVIEW_LIMIT} из ${results.length}. Уточни поиск, чтобы увидеть остальные.` : `Найдено продуктов: ${results.length}`}</p>}
-        <ul className="mt-4 space-y-2">{visibleProducts.map(product => <li key={product.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3 lg:flex-row lg:items-center lg:justify-between">
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">{visibleProducts.map(product => <li key={product.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 p-4">
           <div className="min-w-0"><p className="break-words font-bold">{product.name}</p><p className="mt-1 text-xs leading-relaxed text-muted">{product.brand || "Без бренда"} · {formatNumber(product.calories100g)} ккал / 100 г · Б {formatNumber(product.protein100g)} · Ж {formatNumber(product.fat100g)} · У {formatNumber(product.carbs100g)}</p></div>
           <div className="grid shrink-0 grid-cols-[1.5fr_1fr] gap-2 sm:flex sm:flex-wrap">
             <button type="button" disabled={savingEntry || loadingDay || !!dayError} onClick={() => { closeEntry(); setSelected(product); setGrams("100"); window.location.hash = "entry-editor"; }} className="col-span-2 min-h-11 rounded-lg bg-forest px-3 py-2 text-sm font-bold text-white sm:col-span-1">Выбрать</button>
