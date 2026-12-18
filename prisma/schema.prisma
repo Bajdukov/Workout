@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  sessions     Session[]
+  workouts     Workout[]
+}
+
+model ExerciseCatalog {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  muscle    String
+  createdAt DateTime @default(now())
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([token])
+}
+
+enum WorkoutPhase {
+  heavy
+  light
+  medium
+}
+
+model Workout {
+  id        String           @id @default(cuid())
+  date      DateTime
+  title     String           @default("Тренировка")
+  notes     String?
+  phase     WorkoutPhase?
+  status    String           @default("completed")
+  userId    String?
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+  createdAt DateTime         @default(now())
+  @@index([userId, date])
+}
+
+model WorkoutExercise {
+  id         String       @id @default(cuid())
+  name       String
+  order      Int          @default(0)
+  workoutId  String
+  workout    Workout      @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  sets       ExerciseSet[]
+}
+
+model ExerciseSet {
+  id                String          @id @default(cuid())
+  setNumber         Int
+  weight            Float
+  reps              Int
+  workoutExerciseId String
+  exercise          WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+}
+
+model FoodProduct {
+  id            String      @id @default(cuid())
+  name          String
+  brand         String?
+  barcode       String?     @unique
+  source        String      @default("CUSTOM")
+  imageUrl      String?
+  calories100g  Float       @default(0)
+  protein100g   Float       @default(0)
+  fat100g       Float       @default(0)
+  carbs100g     Float       @default(0)
+  servingGram   Float?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  entries       FoodEntry[]
+  @@index([name])
+}
+
+model FoodEntry {
+  id           String       @id @default(cuid())
+  date         DateTime
+  meal         String       @default("Перекус")
+  grams        Float
+  productId    String?
+  product      FoodProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName  String
+  calories100g Float
+  protein100g  Float
+  fat100g      Float
+  carbs100g    Float
+  createdAt    DateTime     @default(now())
+  @@index([date])
+}
+
+model NutritionGoal {
+  id          String   @id @default("default")
+  calories    Float    @default(2000)
+  protein     Float    @default(100)
+  fat         Float    @default(65)
+  carbs       Float    @default(250)
+  updatedAt   DateTime @updatedAt
+}
+
+model WorkoutTemplate {
+  id        String   @id @default(cuid())
+  title     String
+  exercises Json
+  createdAt DateTime @default(now())
+}
