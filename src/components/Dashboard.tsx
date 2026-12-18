@@ -6,7 +6,6 @@ import ProgressChart from "./ProgressChart";
 import DiaryHeader from "./DiaryHeader";
 import ConfirmDialog from "./ConfirmDialog";
 import EditorDialog from "./EditorDialog";
-import RestTimer from "./RestTimer";
 import WorkoutCalendar from "./WorkoutCalendar";
 import { dayKey, parseDay } from "@/lib/dates";
 import { isWorkoutPhase, WORKOUT_PHASE_KEYS, WORKOUT_PHASES } from "@/lib/workoutPhases";
@@ -74,6 +73,7 @@ export default function Dashboard({
   const [saving, setSaving] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const [addingExercise, setAddingExercise] = useState(false);
+  const [deletingExerciseId, setDeletingExerciseId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [confirmation, setConfirmation] = useState<{ message: string; run: () => void } | null>(null);
@@ -260,7 +260,7 @@ export default function Dashboard({
   }
 
   async function addCatalogExercise() {
-    if (addingExercise || loadingCatalog) return;
+    if (addingExercise || deletingExerciseId || loadingCatalog) return;
     setExerciseError("");
     setExerciseNotice("");
     if (newExercise.trim().length < 2) {
@@ -285,6 +285,27 @@ export default function Dashboard({
       setExerciseError("Не удалось добавить упражнение.");
     } finally {
       setAddingExercise(false);
+    }
+  }
+
+  async function deleteCatalogExercise(exercise: CatalogExercise) {
+    if (addingExercise || deletingExerciseId) return;
+    setExerciseError("");
+    setExerciseNotice("");
+    setDeletingExerciseId(exercise.id);
+    try {
+      const response = await fetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setExerciseError(data?.error || "Не удалось удалить упражнение. Попробуй ещё раз.");
+        return;
+      }
+      setCatalog(current => current.filter(item => item.id !== exercise.id));
+      setExerciseNotice(`Упражнение «${exercise.name}» удалено из каталога. Сохранённые тренировки не изменены.`);
+    } catch {
+      setExerciseError("Не удалось удалить упражнение. Проверь соединение и попробуй ещё раз.");
+    } finally {
+      setDeletingExerciseId(null);
     }
   }
 
@@ -398,7 +419,7 @@ export default function Dashboard({
         <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
       </div>
 
-      {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise} onClose={() => setShowCatalog(false)}>
+      {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise || deletingExerciseId !== null} onClose={() => setShowCatalog(false)}>
         <div className="grid gap-2 sm:grid-cols-2">
           <input type="search" value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)} aria-label="Поиск по упражнениям" placeholder="Поиск по упражнениям" className="min-h-11 min-w-0 w-full rounded-xl border border-slate-200 px-3 py-2.5" />
           <select value={catalogCategory} onChange={event => setCatalogCategory(event.target.value)} aria-label="Фильтр по категории" className="min-h-11 min-w-0 w-full rounded-xl border border-slate-200 px-3 py-2.5">
@@ -406,12 +427,12 @@ export default function Dashboard({
             {CATEGORIES.map(category => <option key={category}>{category}</option>)}
           </select>
         </div>
-        <button type="button" disabled={addingExercise} aria-expanded={showCatalogForm} aria-controls="catalog-new-exercise"
+        <button type="button" disabled={addingExercise || deletingExerciseId !== null} aria-expanded={showCatalogForm} aria-controls="catalog-new-exercise"
           onClick={() => setShowCatalogForm(open => !open)} className="mt-2 min-h-11 rounded-xl px-2 text-sm font-bold text-forest">
           {showCatalogForm ? "− Скрыть форму" : "+ Новое упражнение"}
         </button>
         <form id="catalog-new-exercise" hidden={!showCatalogForm} onSubmit={event => { event.preventDefault(); void addCatalogExercise(); }} className="mt-2 rounded-xl border border-slate-200 p-3">
-          <fieldset disabled={addingExercise || loadingCatalog} className="flex min-w-0 flex-col gap-2 sm:flex-row">
+          <fieldset disabled={addingExercise || deletingExerciseId !== null || loadingCatalog} className="flex min-w-0 flex-col gap-2 sm:flex-row">
             <input value={newExercise} onChange={event => setNewExercise(event.target.value)} aria-label="Название упражнения" maxLength={100} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2" placeholder="Название упражнения" />
             <select value={newMuscle} onChange={event => setNewMuscle(event.target.value)} aria-label="Категория нового упражнения" className="min-h-11 min-w-0 rounded-xl border border-slate-200 px-3 py-2">
               {CATEGORIES.map(category => <option key={category}>{category}</option>)}
@@ -430,7 +451,12 @@ export default function Dashboard({
               <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-bold text-muted">{group.exercises.length}</span>
             </div>
             <ul className="mt-2 space-y-1.5">
-              {group.exercises.map(item => <li key={item.id} className="[overflow-wrap:anywhere] rounded-lg bg-slate-50 px-3 py-2 text-sm">{item.name}</li>)}
+              {group.exercises.map(item => <li key={item.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+                <button type="button" disabled={addingExercise || deletingExerciseId !== null} aria-label={`Удалить упражнение ${item.name}`} onClick={() => setConfirmation({ message: `Удалить упражнение «${item.name}» из базы? Сохранённые тренировки и подходы не изменятся.`, run: () => void deleteCatalogExercise(item) })} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10">
+                  {deletingExerciseId === item.id ? "Удаляем…" : "Удалить"}
+                </button>
+              </li>)}
             </ul>
           </section>)}
         </div>
@@ -546,7 +572,6 @@ export default function Dashboard({
           <button type="button" disabled={exerciseDrafts.length >= 20} onClick={addExerciseDraft}
             className="mt-4 min-h-11 w-full rounded-xl border border-forest px-3 py-2.5 text-sm font-bold text-forest sm:w-auto">+ Добавить упражнение</button>
         </fieldset>
-        <RestTimer />
       </EditorDialog>}
 
       {confirmation && <ConfirmDialog message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); confirmation.run(); }} />}
