@@ -380,8 +380,8 @@ export default function Dashboard({
       });
       return false;
     }}>
-      <button type="button" onClick={openCatalog} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest px-2 py-2 text-sm font-bold text-forest sm:px-3">Упражнения</button>
-      <button type="button" disabled={saving} onClick={() => openForm()} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest bg-forest px-2 py-2 text-sm font-bold text-white sm:px-3">+ Тренировка</button>
+      <button type="button" onClick={openCatalog} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-3 py-2 text-sm font-bold text-forest">Упражнения</button>
+      <button type="button" disabled={saving} onClick={() => openForm()} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent bg-forest px-3 py-2 text-sm font-bold text-white">+ Тренировка</button>
     </DiaryHeader>
 
     <div className="page-container mx-auto max-w-6xl">
@@ -393,8 +393,10 @@ export default function Dashboard({
         <div className="stat-soft col-span-2 rounded-2xl p-4 shadow-card sm:col-span-1 sm:p-5"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
       </section>
 
-      <section className="mt-6 rounded-2xl bg-white p-4 shadow-card sm:mt-8 sm:p-5"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
-      <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
+      <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
+        <section className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
+        <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
+      </div>
 
       {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise} onClose={() => setShowCatalog(false)}>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -436,7 +438,7 @@ export default function Dashboard({
 
       <div className="mt-8"><h2 className="text-2xl font-black">Твои тренировки</h2><p className="mt-1 text-sm text-muted">История и заметки о прогрессе</p></div>
 
-      {templates.length > 0 && <details className="mt-4 rounded-xl bg-white p-4">
+      {templates.length > 0 && <details className="mt-4 rounded-2xl bg-white p-4 shadow-card">
         <summary className="flex min-h-11 items-center font-bold text-forest">Шаблоны тренировок ({templates.length})</summary>
         <ul className="mt-3 space-y-3">
           {templates.map(template => <li key={template.id} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
@@ -510,7 +512,7 @@ export default function Dashboard({
                   {exerciseDrafts.length > 1 && <button type="button" onClick={() => removeExerciseDraft(exercise.id)}
                     className="h-11 w-11 shrink-0 rounded-lg text-lg text-muted" aria-label="Удалить упражнение">×</button>}
                 </div>
-                <div className="relative mt-2 rounded-xl focus-within:ring-2 focus-within:ring-[#d68cff]">
+                <div className="relative mt-2 rounded-xl focus-within:ring-2 focus-within:ring-[#a78bfa]">
                   <span aria-hidden="true" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold sm:hidden">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{exercise.name || "Выбери упражнение"}</span>
                     <span className="shrink-0 text-forest">▾</span>
@@ -549,8 +551,8 @@ export default function Dashboard({
 
       {confirmation && <ConfirmDialog message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); confirmation.run(); }} />}
 
-      <section aria-label="История тренировок" className="mt-5 space-y-3">
-        {list.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-muted sm:p-10">
+      <section aria-label="История тренировок" className="mt-5 grid items-start gap-4 xl:grid-cols-2">
+        {list.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-muted sm:p-10 xl:col-span-2">
           <p>{calendarDay ? "На эту дату тренировок нет." : "Тренировок пока нет."}</p>
           <button type="button" disabled={saving} onClick={() => openForm()} className="mt-4 min-h-11 rounded-xl bg-forest px-4 py-2 font-bold text-white">{calendarDay ? "Добавить на эту дату" : "Создать тренировку"}</button>
         </div>}

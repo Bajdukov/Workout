@@ -27,7 +27,7 @@ export default function NutritionSummary({ date, revision }: { date: string; rev
     return () => request.abort();
   }, [date, period, revision, retry]);
 
-  return <section className="mt-6 rounded-2xl bg-white p-4">
+  return <section className="mt-6 rounded-2xl bg-white p-4 shadow-card">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-black">Статистика питания</h2>
       <select aria-label="Период статистики питания" value={period} onChange={event => setPeriod(event.target.value)} className="min-h-11 rounded-xl border border-slate-200 p-2 text-base">
