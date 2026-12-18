@@ -10,6 +10,7 @@ export default function NutritionSummary({ date, revision }: { date: string; rev
   const [period, setPeriod] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     setSummary(null);
@@ -24,17 +25,17 @@ export default function NutritionSummary({ date, revision }: { date: string; rev
       })
       .catch(() => { if (!request.signal.aborted) setError(true); });
     return () => request.abort();
-  }, [date, period, revision]);
+  }, [date, period, revision, retry]);
 
   return <section className="mt-6 rounded-2xl bg-white p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-black">Статистика питания</h2>
-      <select aria-label="Период статистики питания" value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-200 p-2 text-sm">
+      <select aria-label="Период статистики питания" value={period} onChange={event => setPeriod(event.target.value)} className="min-h-11 rounded-xl border border-slate-200 p-2 text-base">
         <option value="">Выбери период</option><option value="7">7 дней</option><option value="30">30 дней</option>
       </select>
     </div>
-    {error && <p role="alert" className="alert-error mt-3 rounded-xl p-3 text-sm">Не удалось загрузить статистику.</p>}
-    {period && !error && !summary && <p className="mt-3 text-sm text-muted">{date ? "Загрузка…" : "Выбери дату дневника."}</p>}
+    {error && <div className="alert-error mt-3 rounded-xl p-3 text-sm"><p role="alert">Не удалось загрузить статистику.</p><button type="button" onClick={() => setRetry(current => current + 1)} className="mt-2 min-h-11 rounded-lg px-2 text-sm font-bold">Повторить</button></div>}
+    {period && !error && !summary && <p role="status" className="mt-3 text-sm text-muted">{date ? "Загрузка…" : "Выбери дату дневника."}</p>}
     {summary && <div className="mt-3">
       <p className="text-sm text-muted">{parseDay(summary.from)?.toLocaleDateString("ru-RU")} — {parseDay(summary.through)?.toLocaleDateString("ru-RU")} · записано дней: {summary.loggedDays} из {period}</p>
       {summary.loggedDays > 0 && <>

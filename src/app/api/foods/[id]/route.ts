@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { finiteNumber, record } from "@/lib/validation";
+import { mapFoodProduct } from "@/lib/food";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,7 +30,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     },
   });
 
-  return NextResponse.json({ product: updated });
+  return NextResponse.json({ product: mapFoodProduct(updated) });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
