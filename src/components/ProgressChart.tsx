@@ -47,15 +47,15 @@ export default function ProgressChart({ workouts }: { workouts: ChartWorkout[] }
   const unit = selected ? "кг" : "кг × повт.";
 
   return <>
-    <div className="my-4 grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm">Упражнение<select value={selected} onChange={event => setExercise(event.target.value)} className="min-w-0 rounded-xl border border-slate-200 p-2"><option value="">Все упражнения</option>{exercises.map(name => <option key={name}>{name}</option>)}</select></label>
-      <label className="grid gap-1 text-sm">Период<select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-200 p-2"><option value="7">Последние 7 дней</option><option value="30">Последние 30 дней</option><option value="90">Последние 90 дней</option><option value="all">Всё время</option></select></label>
-      <label className="grid gap-1 text-sm">
+    <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <label className="grid min-w-0 gap-1 text-sm">Упражнение<select value={selected} onChange={event => setExercise(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-slate-200 p-2 text-base sm:text-sm"><option value="">Все упражнения</option>{exercises.map(name => <option key={name}>{name}</option>)}</select></label>
+      <label className="grid min-w-0 gap-1 text-sm">Период<select value={period} onChange={event => setPeriod(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-slate-200 p-2 text-base sm:text-sm"><option value="7">Последние 7 дней</option><option value="30">Последние 30 дней</option><option value="90">Последние 90 дней</option><option value="all">Всё время</option></select></label>
+      <label className="grid min-w-0 gap-1 text-sm sm:col-span-2 lg:col-span-1">
         Фаза цикла
         <select value={phaseFilter} onChange={event => {
           const value = event.currentTarget.value;
           setPhaseFilter(isWorkoutPhase(value) ? value : "");
-        }} className="min-w-0 rounded-xl border border-slate-200 p-2">
+        }} className="min-h-11 min-w-0 rounded-xl border border-slate-200 p-2 text-base sm:text-sm">
           <option value="">Все фазы</option>
           {WORKOUT_PHASE_KEYS.map(key => <option key={key} value={key}>{WORKOUT_PHASES[key].label} неделя</option>)}
         </select>
@@ -72,18 +72,20 @@ export default function ProgressChart({ workouts }: { workouts: ChartWorkout[] }
       </li>
     </ul>}
     <p className="mb-3 text-sm text-muted">{label} за день, {unit}</p>
-    {data.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-muted">{phaseFilter ? "За выбранный период тренировок с этой фазой нет." : "За выбранный период данных нет."}</p> : <div className="h-64 w-full">
+    {data.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-muted">{phaseFilter ? "За выбранный период тренировок с этой фазой нет." : "За выбранный период данных нет."}</p> : <div className="h-64 w-full overflow-hidden rounded-xl">
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
-        <XAxis dataKey="day" tickFormatter={day => parseDay(day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) ?? day} axisLine={false} tickLine={false} tick={{ fill: "#9aa3b2", fontSize: 12 }} />
-        <YAxis axisLine={false} tickLine={false} tick={{ fill: "#9aa3b2", fontSize: 12 }} />
+      <LineChart data={data} accessibilityLayer margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+        <XAxis dataKey="day" tickFormatter={day => parseDay(day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) ?? day} axisLine={false} tickLine={false} minTickGap={24} tickMargin={8} tick={{ fill: "#9aa3b2", fontSize: 12 }} />
+        <YAxis width={44} axisLine={false} tickLine={false} tick={{ fill: "#9aa3b2", fontSize: 12 }} />
         <Tooltip
-          contentStyle={{ background: "#202632", border: "1px solid #374151", borderRadius: 12, color: "#f8fafc" }}
+          wrapperStyle={{ maxWidth: "calc(100% - 3.5rem)", whiteSpace: "normal" }}
+          contentStyle={{ background: "#202632", border: "1px solid #374151", borderRadius: 12, color: "#f8fafc", maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere" }}
           labelFormatter={day => {
             const point = daily.get(day);
             if (!point) return day;
             const labels = [...point.phases].map(phase => phase ? `${WORKOUT_PHASES[phase].label} неделя` : "Без отметки");
-            return `${day} · ${labels.join(", ")}`;
+            const formattedDay = parseDay(day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" }) ?? day;
+            return `${formattedDay} · ${labels.join(", ")}`;
           }}
           formatter={value => [`${Number(value).toLocaleString("ru-RU")} ${unit}`, label]}
         />
@@ -102,5 +104,8 @@ export default function ProgressChart({ workouts }: { workouts: ChartWorkout[] }
       </LineChart>
     </ResponsiveContainer>
     </div>}
+    {data.length > 0 && <ul className="sr-only" aria-label="Значения графика по дням">
+      {data.map(point => <li key={point.day}>{parseDay(point.day)?.toLocaleDateString("ru-RU") ?? point.day}: {point.value.toLocaleString("ru-RU")} {unit}</li>)}
+    </ul>}
   </>;
 }

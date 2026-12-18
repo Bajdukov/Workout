@@ -16,7 +16,6 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
   useLayoutEffect(() => {
     const element = dialog.current;
     const opener = document.activeElement;
-    element?.showModal();
     const viewport = window.visualViewport;
     const mobile = window.matchMedia("(max-width: 639px)");
     let frame = 0;
@@ -24,6 +23,8 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
     function fitVisibleViewport() {
       if (!element || !viewport || !mobile.matches) return;
       element.style.setProperty("--editor-top", `${viewport.offsetTop}px`);
+      element.style.setProperty("--editor-left", `${viewport.offsetLeft}px`);
+      element.style.setProperty("--editor-width", `${viewport.width}px`);
       element.style.setProperty("--editor-height", `${viewport.height}px`);
     }
 
@@ -43,6 +44,7 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
     }
 
     fitVisibleViewport();
+    element?.showModal();
     viewport?.addEventListener("resize", keepFieldVisible);
     viewport?.addEventListener("scroll", fitVisibleViewport);
     return () => {

@@ -369,7 +369,7 @@ export default function Dashboard({
 
   const editorDay = date === dayKey() ? "Сегодня" : parseDay(date)?.toLocaleDateString("ru-RU") ?? "Укажи дату";
 
-  return <main className="min-h-screen pb-12">
+  return <main className="app-main min-h-screen">
     <DiaryHeader title="Дневник тренировок" page="/dashboard" onNavigate={() => {
       if (saving) return false;
       if (!dirty) return true;
@@ -380,19 +380,20 @@ export default function Dashboard({
       });
       return false;
     }}>
-      <button onClick={openCatalog} aria-haspopup="dialog" className="rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest">Упражнения</button>
+      <button type="button" onClick={openCatalog} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest px-2 py-2 text-sm font-bold text-forest sm:px-3">Упражнения</button>
+      <button type="button" disabled={saving} onClick={() => openForm()} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest bg-forest px-2 py-2 text-sm font-bold text-white sm:px-3">+ Тренировка</button>
     </DiaryHeader>
 
-    <div className="mx-auto max-w-6xl px-5">
-      {notice && !showCatalog && !showForm && <div className="mt-4 flex justify-between rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")}>×</button></div>}
-      {actionError && <p role="alert" className="alert-error mt-4 rounded-xl px-4 py-2 text-sm">{actionError}</p>}
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="stat-accent rounded-2xl p-5 text-white shadow-card"><p className="text-sm opacity-75">Тренировок</p><p className="mt-2 text-4xl font-black">{workouts.length}</p><p className="mt-1 text-sm opacity-75">за всё время</p></div>
-        <div className="rounded-2xl bg-white p-5 shadow-card"><p className="text-sm text-muted">Общий объём</p><p className="mt-2 text-4xl font-black">{Math.round(currentTotalVolume).toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-muted">кг × повторения</p></div>
-        <div className="stat-soft rounded-2xl p-5 shadow-card"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
+    <div className="page-container mx-auto max-w-6xl">
+      {notice && !showCatalog && !showForm && <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")} className="min-h-11 min-w-11 shrink-0 rounded-lg">×</button></div>}
+      {actionError && <p role="alert" className="alert-error mt-4 rounded-xl px-4 py-3 text-sm">{actionError}</p>}
+      <section aria-label="Сводка тренировок" className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
+        <div className="stat-accent rounded-2xl p-4 text-white shadow-card sm:p-5"><p className="text-sm opacity-80">Тренировок</p><p className="mt-2 text-3xl font-black sm:text-4xl">{workouts.length}</p><p className="mt-1 text-sm opacity-80">за всё время</p></div>
+        <div className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5"><p className="text-sm text-muted">Общий объём</p><p className="mt-2 break-words text-3xl font-black sm:text-4xl">{Math.round(currentTotalVolume).toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-muted">кг × повторения</p></div>
+        <div className="stat-soft col-span-2 rounded-2xl p-4 shadow-card sm:col-span-1 sm:p-5"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
       </section>
 
-      <section className="mt-8 rounded-2xl bg-white p-5 shadow-card"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
+      <section className="mt-6 rounded-2xl bg-white p-4 shadow-card sm:mt-8 sm:p-5"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
       <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
 
       {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise} onClose={() => setShowCatalog(false)}>
@@ -433,16 +434,16 @@ export default function Dashboard({
         </div>
       </EditorDialog>}
 
-      <div className="mt-10 flex items-center justify-between"><div><h2 className="text-2xl font-black">Твои тренировки</h2><p className="mt-1 text-muted">История и заметки о прогрессе</p></div><button onClick={() => openForm()} aria-haspopup="dialog" className="rounded-xl bg-forest px-4 py-3 font-bold text-white">+ Новая</button></div>
+      <div className="mt-8"><h2 className="text-2xl font-black">Твои тренировки</h2><p className="mt-1 text-sm text-muted">История и заметки о прогрессе</p></div>
 
       {templates.length > 0 && <details className="mt-4 rounded-xl bg-white p-4">
-        <summary className="cursor-pointer font-bold text-forest">Шаблоны тренировок ({templates.length})</summary>
+        <summary className="flex min-h-11 items-center font-bold text-forest">Шаблоны тренировок ({templates.length})</summary>
         <ul className="mt-3 space-y-3">
-          {templates.map(template => <li key={template.id} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="break-all">{template.title}</span>
-            <div className="flex gap-2">
-              <button disabled={saving} onClick={() => openForm(template, true)} className="rounded-lg border border-forest px-3 py-2 text-sm text-forest">Использовать</button>
-               <button onClick={() => setConfirmation({ message: "Удалить шаблон? Тренировки сохранятся.", run: () => void deleteTemplate(template.id) })} className="px-3 py-2 text-sm text-red-400">Удалить</button>
+          {templates.map(template => <li key={template.id} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+            <span className="min-w-0 break-words font-bold">{template.title}</span>
+            <div className="grid grid-cols-[1.5fr_1fr] gap-2 sm:flex">
+              <button type="button" disabled={saving} onClick={() => openForm(template, true)} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Использовать</button>
+              <button type="button" onClick={() => setConfirmation({ message: "Удалить шаблон? Тренировки сохранятся.", run: () => void deleteTemplate(template.id) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400">Удалить</button>
             </div>
           </li>)}
         </ul>
@@ -455,7 +456,7 @@ export default function Dashboard({
         footer={<>
           {notice === "Несохранённый черновик восстановлен." && <p role="status" className="mb-2 text-sm text-forest">{notice}</p>}
           {workoutError && <p role="alert" className="alert-error mb-3 rounded-xl px-4 py-3 text-sm font-bold">{workoutError}</p>}
-          <button type="button" disabled={saving || loadingCatalog} onClick={saveWorkout} className="w-full rounded-xl bg-forest px-4 py-3 font-bold text-white sm:ml-auto sm:block sm:w-auto">{saving ? "Сохраняем…" : editingWorkoutId ? "Сохранить изменения" : "Сохранить тренировку"}</button>
+          <button type="button" disabled={saving || loadingCatalog} onClick={saveWorkout} className="min-h-11 w-full rounded-xl bg-forest px-4 py-3 font-bold text-white sm:ml-auto sm:block sm:w-auto">{saving ? "Сохраняем…" : editingWorkoutId ? "Сохранить изменения" : "Сохранить тренировку"}</button>
         </>}
       >
         <fieldset disabled={saving} className="w-full min-w-0">
@@ -548,33 +549,36 @@ export default function Dashboard({
 
       {confirmation && <ConfirmDialog message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); confirmation.run(); }} />}
 
-      <section className="mt-5 space-y-3">
-        {list.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-muted">{calendarDay ? "На эту дату тренировок нет." : "Тренировок пока нет."}</p>}
-        {list.map(workout => <article key={workout.id} className="rounded-2xl bg-white p-5 shadow-card">
+      <section aria-label="История тренировок" className="mt-5 space-y-3">
+        {list.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-muted sm:p-10">
+          <p>{calendarDay ? "На эту дату тренировок нет." : "Тренировок пока нет."}</p>
+          <button type="button" disabled={saving} onClick={() => openForm()} className="mt-4 min-h-11 rounded-xl bg-forest px-4 py-2 font-bold text-white">{calendarDay ? "Добавить на эту дату" : "Создать тренировку"}</button>
+        </div>}
+        {list.map(workout => <article key={workout.id} className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-forest">{parseDay(workout.day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</p>
-           <h3 className="mt-1 break-words text-xl font-black">{workout.title}</h3>
-           {workout.phase && <p className="mt-1 text-sm" style={{ color: WORKOUT_PHASES[workout.phase].color }}>{WORKOUT_PHASES[workout.phase].label} неделя</p>}
+          <h3 className="mt-1 break-words text-xl font-black">{workout.title}</h3>
+          {workout.phase && <p className="mt-1 text-sm" style={{ color: WORKOUT_PHASES[workout.phase].color }}>{WORKOUT_PHASES[workout.phase].label} неделя</p>}
           <details className="mt-3 rounded-xl bg-slate-50 p-3">
-            <summary className="cursor-pointer text-sm font-bold text-forest">Упражнения и подходы ({workout.exercises.length})</summary>
-            {workout.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-muted">{workout.notes}</p>}
+            <summary className="flex min-h-11 items-center text-sm font-bold text-forest">Упражнения и подходы ({workout.exercises.length})</summary>
+            {workout.notes && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{workout.notes}</p>}
             <ul className="mt-3 space-y-3">
               {workout.exercises.map(exercise => <li key={exercise.id}>
-                <p className="font-bold">{exercise.name}</p>
-                <ol className="mt-1 list-inside list-decimal text-sm text-muted">
+                <p className="break-words font-bold">{exercise.name}</p>
+                <ol className="mt-1 list-inside list-decimal text-sm leading-relaxed text-muted">
                   {[...exercise.sets].sort((a, b) => a.setNumber - b.setNumber).map(set => <li key={set.id}>{set.weight} кг × {set.reps} повт.</li>)}
                 </ol>
               </li>)}
             </ul>
           </details>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button disabled={saving} onClick={() => openForm(workout)} className="rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
-            <button disabled={saving} onClick={() => openForm(workout, true)} className="rounded-lg px-3 py-2 text-sm font-bold text-forest">Повторить</button>
-            <button disabled={savingTemplate} onClick={() => saveTemplate(workout.id)} className="rounded-lg px-3 py-2 text-sm font-bold text-forest">Сохранить как шаблон</button>
-            <button disabled={saving} onClick={() => setConfirmation({ message: "Удалить тренировку и её подходы?", run: () => void deleteWorkout(workout.id) })} className="rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10">Удалить</button>
+          <div className="mt-4 grid grid-cols-[1.5fr_1fr] gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button type="button" disabled={saving} onClick={() => openForm(workout)} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
+            <button type="button" disabled={saving} onClick={() => openForm(workout, true)} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest">Повторить</button>
+            <button type="button" disabled={savingTemplate} onClick={() => saveTemplate(workout.id)} className="col-span-2 min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest sm:col-span-1">Сохранить как шаблон</button>
+            <button type="button" disabled={saving} onClick={() => setConfirmation({ message: "Удалить тренировку и её подходы?", run: () => void deleteWorkout(workout.id) })} className="col-span-2 min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10 sm:col-span-1">Удалить</button>
           </div>
         </article>)}
       </section>
-      <footer className="mt-8"><a href="/api/export" download className="inline-block rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest">Экспорт дневника (JSON)</a></footer>
+      <footer className="mt-8"><a href="/api/export" download className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest px-3 py-2 text-center text-sm font-bold text-forest">Экспорт дневника (JSON)</a></footer>
     </div>
   </main>;
 }
