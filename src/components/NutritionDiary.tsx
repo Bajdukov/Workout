@@ -1,11 +1,13 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { dayKey, parseDay, shiftDay } from "@/lib/dates";
 import { MEALS, NUTRIENTS as GOAL_FIELDS, nutritionTotals, type Totals } from "@/lib/nutrition";
 import ConfirmDialog from "./ConfirmDialog";
 import DiaryHeader from "./DiaryHeader";
 import NutritionSummary from "./NutritionSummary";
+import UndoToast from "./UndoToast";
+import { restoreRequest, useUndoAction } from "@/lib/useUndoAction";
 
 type Product = {
   id: string;
@@ -16,6 +18,11 @@ type Product = {
   fat100g: number;
   carbs100g: number;
   source: string;
+  barcode?: string;
+  imageUrl?: string;
+  servingGram?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 type Entry = {
@@ -27,6 +34,9 @@ type Entry = {
   protein100g: number;
   fat100g: number;
   carbs100g: number;
+  productId?: string | null;
+  date?: string;
+  createdAt?: string;
 };
 
 const emptyCustom = { name: "", brand: "", calories: "", protein: "", fat: "", carbs: "" };
@@ -38,6 +48,8 @@ const normalizeSearch = (value: string) => value.trim().toLocaleLowerCase("ru-RU
 
 export default function NutritionDiary() {
   const [date, setDate] = useState(() => dayKey());
+  const dateRef = useRef(date);
+  dateRef.current = date;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
@@ -55,6 +67,7 @@ export default function NutritionDiary() {
   const [actionError, setActionError] = useState("");
   const [revision, setRevision] = useState(0);
   const [confirmation, setConfirmation] = useState<{ message: string; run: () => void } | null>(null);
+  const { action: undoAction, busy: undoBusy, error: undoError, offer: offerUndo, undo: undoDelete, dismiss: dismissUndo } = useUndoAction();
   const [error, setError] = useState("");
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [entryDate, setEntryDate] = useState("");
@@ -228,25 +241,52 @@ export default function NutritionDiary() {
     }
   }
 
-  async function deleteEntry(id: string) {
+  async function deleteEntry(entry: Entry) {
+    const targetDate = date;
     setActionError("");
+    setNotice("");
     try {
-      const response = await fetch(`/api/nutrition/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error();
-      setEntries(current => current.filter(entry => entry.id !== id));
-      if (editingEntryId === id) closeEntry();
+      const response = await fetch(`/api/nutrition/${entry.id}`, { method: "DELETE" });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.entry) throw new Error();
+      const snapshot: Entry = data.entry;
+      setEntries(current => current.filter(item => item.id !== snapshot.id));
+      if (editingEntryId === snapshot.id) closeEntry();
       setRevision(current => current + 1);
-      setNotice("Запись питания удалена.");
+      offerUndo(`Запись «${snapshot.productName}» удалена из дневника.`, async () => {
+        const restoredData = await restoreRequest("/api/nutrition", { restore: true, ...snapshot, date: targetDate });
+        const restored: Entry = restoredData.entry;
+        if (dateRef.current === targetDate) {
+          setEntries(current => [...current.filter(item => item.id !== restored.id), restored]);
+          setRevision(current => current + 1);
+        }
+        setNotice("Запись питания восстановлена.");
+      });
     } catch { setActionError("Не удалось удалить запись питания. Попробуй ещё раз."); }
   }
 
-  async function deleteProduct(id: string) {
+  async function deleteProduct(product: Product) {
+    setError("");
+    setActionError("");
+    setNotice("");
     try {
-      const response = await fetch(`/api/foods/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error();
-      setProducts(current => current.filter(product => product.id !== id));
-      setSelected(current => current?.id === id ? null : current);
-      if (editingProductId === id) { setEditingProductId(null); setShowCustom(false); }
+      const response = await fetch(`/api/foods/${product.id}`, { method: "DELETE" });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.product) throw new Error();
+      const snapshot: Product = data.product;
+      const entryIds: string[] = Array.isArray(data.entryIds) ? data.entryIds : [];
+      setProducts(current => current.filter(item => item.id !== snapshot.id));
+      setEntries(current => current.map(entry => entryIds.includes(entry.id) ? { ...entry, productId: null } : entry));
+      setSelected(current => current?.id === snapshot.id ? null : current);
+      if (editingProductId === snapshot.id) { setEditingProductId(null); setShowCustom(false); }
+      offerUndo(`Продукт «${snapshot.name}» удалён из каталога.`, async () => {
+        const restoredData = await restoreRequest("/api/foods", { restore: true, ...snapshot, entryIds });
+        const restored: Product = restoredData.product;
+        const restoredEntryIds: string[] = Array.isArray(restoredData.entryIds) ? restoredData.entryIds : [];
+        setProducts(current => [restored, ...current.filter(item => item.id !== restored.id)].sort((a, b) => a.name.localeCompare(b.name, "ru")));
+        setEntries(current => current.map(entry => restoredEntryIds.includes(entry.id) ? { ...entry, productId: restored.id } : entry));
+        setNotice("Продукт восстановлен.");
+      });
     } catch { setError("Не удалось удалить продукт."); }
   }
 
@@ -266,6 +306,7 @@ export default function NutritionDiary() {
 
   return <main className="app-main min-h-screen">
     <DiaryHeader title="Дневник питания" page="/nutrition" />
+    <UndoToast action={undoAction} busy={undoBusy} error={undoError} onUndo={() => void undoDelete()} onDismiss={dismissUndo} />
     <div className="page-container mx-auto max-w-6xl">
       {confirmation && <ConfirmDialog message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); confirmation.run(); }} />}
       {notice && <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")} className="min-h-11 min-w-11 shrink-0 rounded-lg">×</button></div>}
@@ -287,7 +328,7 @@ export default function NutritionDiary() {
             setShowGoalForm(open => !open);
           }} className="min-h-11 rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest">{goal ? "Изменить цели" : "Задать цели"}</button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="nutrition-totals mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {GOAL_FIELDS.map(({ key, label, unit }) => {
             const target = goal?.[key] ?? 0;
             const total = totals[key];
@@ -296,7 +337,7 @@ export default function NutritionDiary() {
               <p className="mt-1 break-words text-lg font-black">{formatNumber(total)} {unit}</p>
               {target > 0 && <>
                 <p className="text-xs text-muted">Цель: {formatNumber(target)} {unit}</p>
-                <progress aria-label={label} max={target} value={Math.min(total, target)} className="mt-2 h-2 w-full accent-[#a78bfa]" />
+                <progress aria-label={label} max={target} value={Math.min(total, target)} className="mt-2 h-2 w-full accent-[var(--chart-accent)]" />
                 <p className="mt-1 text-xs text-muted">{total > target ? "Сверх цели" : "Осталось"}: {formatNumber(Math.abs(target - total))} {unit}</p>
               </>}
             </div>;
@@ -333,7 +374,7 @@ export default function NutritionDiary() {
           <button type="button" disabled={savingEntry} onClick={closeEntry} className="min-h-11 shrink-0 rounded-lg px-2 text-sm text-muted">Закрыть ×</button>
         </div>
         <fieldset disabled={savingEntry} className={`mt-4 grid gap-3 ${editingEntryId ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
-          {editingEntryId && <label className="grid min-w-0 gap-1 text-sm text-muted">Дата записи<input aria-label="Дата записи" value={entryDate} onChange={event => setEntryDate(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base text-[#f1f5f9]" /></label>}
+          {editingEntryId && <label className="grid min-w-0 gap-1 text-sm text-muted">Дата записи<input aria-label="Дата записи" value={entryDate} onChange={event => setEntryDate(event.target.value)} type="date" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base text-[var(--text-primary)]" /></label>}
           <label className="grid min-w-0 gap-1 text-sm text-muted">Приём пищи
             <select aria-label="Приём пищи" value={meal} onChange={event => setMeal(event.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-base">{MEALS.map(item => <option key={item}>{item}</option>)}</select>
           </label>
@@ -364,7 +405,7 @@ export default function NutritionDiary() {
             <h3 className="font-bold text-forest">{mealName} · {Math.round(nutritionTotals(items).calories)} ккал</h3>
             {items.map(entry => <article key={entry.id} className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0"><h4 className="break-words font-black">{entry.productName}</h4><p className="mt-1 text-sm leading-relaxed text-muted">{formatNumber(entry.grams)} г · {Math.round(entry.calories100g * entry.grams / 100)} ккал · Б {formatNumber(entry.protein100g * entry.grams / 100)} г · Ж {formatNumber(entry.fat100g * entry.grams / 100)} г · У {formatNumber(entry.carbs100g * entry.grams / 100)} г</p></div>
-              <div className="grid shrink-0 grid-cols-[1.5fr_1fr] gap-2 sm:flex">
+              <div className="nutrition-actions grid min-w-0 shrink-0 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2 sm:flex">
                 <button type="button" disabled={savingEntry} onClick={() => {
                   setMeal(entry.meal);
                   setGrams(String(entry.grams));
@@ -374,7 +415,7 @@ export default function NutritionDiary() {
                   setEditingEntryId(entry.id);
                   window.location.hash = "entry-editor";
                 }} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
-                <button type="button" disabled={savingEntry} onClick={() => setConfirmation({ message: "Удалить запись из дневника?", run: () => void deleteEntry(entry.id) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10">Удалить</button>
+                <button type="button" disabled={savingEntry} onClick={() => setConfirmation({ message: "Удалить запись из дневника?", run: () => void deleteEntry(entry) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10">Удалить</button>
               </div>
             </article>)}
           </section>)}
@@ -411,7 +452,7 @@ export default function NutritionDiary() {
         {!loading && !error && results.length > 0 && <p className="mt-4 text-sm text-muted">{results.length > PRODUCT_PREVIEW_LIMIT ? `Показаны первые ${PRODUCT_PREVIEW_LIMIT} из ${results.length}. Уточни поиск, чтобы увидеть остальные.` : `Найдено продуктов: ${results.length}`}</p>}
         <ul className="mt-4 grid gap-3 md:grid-cols-2">{visibleProducts.map(product => <li key={product.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 p-4">
           <div className="min-w-0"><p className="break-words font-bold">{product.name}</p><p className="mt-1 text-xs leading-relaxed text-muted">{product.brand || "Без бренда"} · {formatNumber(product.calories100g)} ккал / 100 г · Б {formatNumber(product.protein100g)} · Ж {formatNumber(product.fat100g)} · У {formatNumber(product.carbs100g)}</p></div>
-          <div className="grid shrink-0 grid-cols-[1.5fr_1fr] gap-2 sm:flex sm:flex-wrap">
+          <div className="nutrition-actions grid min-w-0 shrink-0 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap">
             <button type="button" disabled={savingEntry || loadingDay || !!dayError} onClick={() => { closeEntry(); setSelected(product); setGrams("100"); window.location.hash = "entry-editor"; }} className="col-span-2 min-h-11 rounded-lg bg-forest px-3 py-2 text-sm font-bold text-white sm:col-span-1">Выбрать</button>
             <button type="button" disabled={savingProduct} onClick={() => {
               setCustom({ name: product.name, brand: product.brand || "", calories: String(product.calories100g), protein: String(product.protein100g), fat: String(product.fat100g), carbs: String(product.carbs100g) });
@@ -420,7 +461,7 @@ export default function NutritionDiary() {
               setShowCustom(true);
               window.location.hash = "product-editor";
             }} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
-            <button type="button" disabled={savingProduct || savingEntry} onClick={() => setConfirmation({ message: "Удалить продукт из каталога? Записи в дневнике сохранятся.", run: () => void deleteProduct(product.id) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400">Удалить</button>
+            <button type="button" disabled={savingProduct || savingEntry} onClick={() => setConfirmation({ message: "Удалить продукт из каталога? Записи в дневнике сохранятся.", run: () => void deleteProduct(product) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400">Удалить</button>
           </div>
         </li>)}</ul>
       </section>

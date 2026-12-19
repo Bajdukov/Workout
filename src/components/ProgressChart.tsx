@@ -6,7 +6,7 @@ import { dayKey, parseDay, shiftDay } from "@/lib/dates";
 import { isWorkoutPhase, WORKOUT_PHASE_KEYS, WORKOUT_PHASES } from "@/lib/workoutPhases";
 import type { WorkoutPhase } from "@prisma/client";
 
-const DEFAULT_COLOR = "#a78bfa";
+const DEFAULT_COLOR = "var(--chart-accent)";
 type ProgressPoint = { day: string; value: number; color: string };
 type ProgressDot = { cx?: number; cy?: number; payload?: ProgressPoint };
 
@@ -75,11 +75,11 @@ export default function ProgressChart({ workouts }: { workouts: ChartWorkout[] }
     {data.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-muted">{phaseFilter ? "За выбранный период тренировок с этой фазой нет." : "За выбранный период данных нет."}</p> : <div className="h-64 w-full overflow-hidden rounded-xl">
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} accessibilityLayer margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-        <XAxis dataKey="day" tickFormatter={day => parseDay(day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) ?? day} axisLine={false} tickLine={false} minTickGap={24} tickMargin={8} tick={{ fill: "#94a3b8", fontSize: 12 }} />
-        <YAxis width={44} axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 12 }} />
+        <XAxis dataKey="day" tickFormatter={day => parseDay(day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) ?? day} axisLine={false} tickLine={false} minTickGap={24} tickMargin={8} tick={{ fill: "var(--chart-tick)", fontSize: "calc(12px * var(--text-scale))" }} />
+        <YAxis width={44} axisLine={false} tickLine={false} tick={{ fill: "var(--chart-tick)", fontSize: "calc(12px * var(--text-scale))" }} />
         <Tooltip
           wrapperStyle={{ maxWidth: "calc(100% - 3.5rem)", whiteSpace: "normal" }}
-          contentStyle={{ background: "#1b2430", border: "1px solid #2b3542", borderRadius: 12, color: "#f1f5f9", maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere", boxShadow: "0 12px 32px rgba(0,0,0,.24)" }}
+          contentStyle={{ background: "var(--tooltip-bg)", border: "1px solid var(--tooltip-border)", borderRadius: 12, color: "var(--text-primary)", maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere", boxShadow: "0 12px 32px rgba(0,0,0,.18)" }}
           labelFormatter={day => {
             const point = daily.get(day);
             if (!point) return day;

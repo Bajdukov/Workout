@@ -19,7 +19,7 @@ export default function ConfirmDialog({ message, onCancel, onConfirm }: { messag
     };
   }, []);
 
-  return <dialog ref={dialog} onCancel={event => { event.preventDefault(); onCancel(); }} aria-labelledby={titleId} aria-describedby={`${titleId}-message`} className="confirm-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-[#f1f5f9] shadow-card backdrop:bg-black/70">
+  return <dialog ref={dialog} onCancel={event => { event.preventDefault(); onCancel(); }} aria-labelledby={titleId} aria-describedby={`${titleId}-message`} className="confirm-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-[var(--text-primary)] shadow-card backdrop:bg-black/70">
     <h2 id={titleId} className="font-black">Подтверди действие</h2>
     <p id={`${titleId}-message`} className="mt-2 break-words text-sm leading-relaxed text-muted">{message}</p>
     <div className="mt-5 grid grid-cols-[1fr_1.4fr] gap-2 sm:flex sm:flex-wrap sm:justify-end">

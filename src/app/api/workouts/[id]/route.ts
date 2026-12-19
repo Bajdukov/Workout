@@ -31,7 +31,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await db.workout.deleteMany({ where: { id } });
-  if (result.count === 0) return NextResponse.json({ error: "Тренировка не найдена" }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  const workout = await db.$transaction(async tx => {
+    const snapshot = await tx.workout.findUnique({ where: { id }, include: workoutDetails });
+    if (!snapshot) return null;
+    await tx.workout.delete({ where: { id } });
+    return snapshot;
+  });
+  if (!workout) return NextResponse.json({ error: "Тренировка не найдена" }, { status: 404 });
+  return NextResponse.json({ ok: true, workout: serializeWorkout(workout) });
 }

@@ -1,9 +1,9 @@
 import type { WorkoutPhase } from "@prisma/client";
 
 export const WORKOUT_PHASES = {
-  heavy: { label: "Тяжёлая", color: "#f45b9a" },
-  light: { label: "Лёгкая", color: "#86efac" },
-  medium: { label: "Средняя", color: "#f5a15d" },
+  heavy: { label: "Тяжёлая", color: "var(--phase-heavy)" },
+  light: { label: "Лёгкая", color: "var(--phase-light)" },
+  medium: { label: "Средняя", color: "var(--phase-medium)" },
 } satisfies Record<WorkoutPhase, { label: string; color: string }>;
 
 export const WORKOUT_PHASE_KEYS = Object.keys(WORKOUT_PHASES) as WorkoutPhase[];
