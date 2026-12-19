@@ -50,7 +50,7 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
     setMonth(dayKey(next).slice(0, 7));
   }
 
-  return <section aria-labelledby="workout-calendar-title" className="min-w-0 rounded-2xl bg-white p-3 shadow-card sm:p-5">
+  return <section aria-labelledby="workout-calendar-title" className="min-w-0 rounded-2xl bg-white p-3 shadow-card sm:p-5 lg:h-full">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="workout-calendar-title" className="font-black">Календарь</h2>
       <button type="button" onClick={() => { setMonth(today.slice(0, 7)); onSelect(today); }} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest">Сегодня</button>
