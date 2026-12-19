@@ -68,7 +68,7 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
       event.preventDefault();
       if (!busy) onClose();
     }}
-    className="editor-dialog m-auto w-full max-w-3xl overflow-hidden bg-white p-0 text-[#f1f5f9] shadow-card backdrop:bg-black/70 sm:w-[calc(100%-1rem)] sm:rounded-3xl sm:border sm:border-slate-200"
+    className="editor-dialog m-auto w-full max-w-3xl overflow-hidden bg-white p-0 text-[var(--text-primary)] shadow-card backdrop:bg-black/70 sm:w-[calc(100%-1rem)] sm:rounded-3xl sm:border sm:border-slate-200"
   >
     <header className="editor-dialog-header flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-6 sm:py-3">
       <h2 id={titleId} className="min-w-0 break-words font-black sm:text-lg">{title}</h2>

@@ -1,5 +1,5 @@
 import { dayKey, parseDay } from "./dates";
-import { finiteNumber, record } from "./validation";
+import { finiteNumber, idString, jsonDate, record } from "./validation";
 import { isWorkoutPhase } from "./workoutPhases";
 
 export const workoutDetails = {
@@ -44,4 +44,29 @@ export function parseWorkout(value: unknown) {
   }
   const notes = typeof body?.notes === "string" ? body.notes.trim().slice(0, 2000) || null : undefined;
   return { data: { date, title, notes, phase }, items, names: [...new Set(items.map(item => item.name))] };
+}
+
+export function parseWorkoutRestore(value: unknown) {
+  const body = record(value);
+  const id = idString(body?.id);
+  const createdAt = jsonDate(body?.createdAt);
+  const rawStatus = body?.status;
+  const status = rawStatus === undefined ? "completed" : typeof rawStatus === "string" ? rawStatus.trim().slice(0, 40) : "";
+  const userId = body?.userId == null ? null : idString(body.userId);
+  if (!id || !createdAt || !status || (body?.userId != null && !userId) || !Array.isArray(body?.exercises)) return null;
+
+  const exercises: { id: string; setIds: string[] }[] = [];
+  for (const value of body.exercises) {
+    const exercise = record(value);
+    const exerciseId = idString(exercise?.id);
+    if (!exerciseId || !Array.isArray(exercise?.sets)) return null;
+    const setIds: string[] = [];
+    for (const value of exercise.sets) {
+      const setId = idString(record(value)?.id);
+      if (!setId) return null;
+      setIds.push(setId);
+    }
+    exercises.push({ id: exerciseId, setIds });
+  }
+  return { id, createdAt, status, userId, exercises };
 }

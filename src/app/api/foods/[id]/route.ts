@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { finiteNumber, record } from "@/lib/validation";
-import { mapFoodProduct } from "@/lib/food";
+import { mapFoodProduct, mapFoodProductSnapshot } from "@/lib/food";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -35,7 +35,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await db.foodProduct.deleteMany({ where: { id } });
-  if (result.count === 0) return NextResponse.json({ error: "Продукт не найден" }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  const product = await db.$transaction(async tx => {
+    const snapshot = await tx.foodProduct.findUnique({ where: { id }, include: { entries: { select: { id: true } } } });
+    if (!snapshot) return null;
+    await tx.foodProduct.delete({ where: { id } });
+    return snapshot;
+  });
+  if (!product) return NextResponse.json({ error: "Продукт не найден" }, { status: 404 });
+  return NextResponse.json({ ok: true, product: mapFoodProductSnapshot(product), entryIds: product.entries.map(entry => entry.id) });
 }

@@ -71,7 +71,7 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
         const isToday = today === key;
         return <button key={key} type="button" aria-pressed={selected === key} aria-current={isToday ? "date" : undefined}
           aria-label={`${key}; тренировок: ${entry?.count ?? 0}${phaseLabels ? `; ${phaseLabels}` : ""}`} onClick={() => onSelect(selected === key ? "" : key)}
-          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-transparent"} ${isToday ? "ring-1 ring-inset ring-[#a78bfa]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
+          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-transparent"} ${isToday ? "ring-1 ring-inset ring-[var(--chart-accent)]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
           {index + 1}
           <span className="flex w-full flex-wrap justify-center gap-0.5">
             {markers.map(marker => <PhaseMarker key={marker.label} marker={marker} />)}

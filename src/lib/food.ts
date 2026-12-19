@@ -31,3 +31,7 @@ export function mapFoodProduct(product: FoodValues & { id: string }) {
     source: product.source || "CUSTOM",
   };
 }
+
+export function mapFoodProductSnapshot(product: FoodValues & { id: string; createdAt: Date; updatedAt: Date }) {
+  return { ...mapFoodProduct(product), createdAt: product.createdAt, updatedAt: product.updatedAt };
+}
