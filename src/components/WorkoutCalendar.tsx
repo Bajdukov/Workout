@@ -50,15 +50,15 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
     setMonth(dayKey(next).slice(0, 7));
   }
 
-  return <section className="mt-6 rounded-2xl bg-white p-4 sm:p-5">
+  return <section aria-labelledby="workout-calendar-title" className="min-w-0 rounded-2xl bg-white p-3 shadow-card sm:p-5 lg:h-full">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-black">Календарь</h2>
-      <button type="button" onClick={() => { setMonth(today.slice(0, 7)); onSelect(today); }} className="px-2 py-1 text-sm text-forest">Сегодня</button>
+      <h2 id="workout-calendar-title" className="font-black">Календарь</h2>
+      <button type="button" onClick={() => { setMonth(today.slice(0, 7)); onSelect(today); }} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest">Сегодня</button>
     </div>
-    <div className="my-3 flex items-center justify-between">
-      <button type="button" aria-label="Предыдущий месяц" onClick={() => move(-1)} className="rounded-lg border border-slate-200 px-3 py-2">←</button>
-      <p className="text-center text-sm font-bold capitalize">{firstDay.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })}</p>
-      <button type="button" aria-label="Следующий месяц" onClick={() => move(1)} className="rounded-lg border border-slate-200 px-3 py-2">→</button>
+    <div className="my-3 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2">
+      <button type="button" aria-label="Предыдущий месяц" onClick={() => move(-1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m15 18-6-6 6-6" /></svg></button>
+      <p aria-live="polite" className="min-w-0 text-center text-sm font-bold capitalize">{firstDay.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })}</p>
+      <button type="button" aria-label="Следующий месяц" onClick={() => move(1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 px-3 py-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="m9 18 6-6-6-6" /></svg></button>
     </div>
     <div className="grid grid-cols-7 gap-1">
       {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(day => <span key={day} className="py-1 text-center text-xs text-muted">{day}</span>)}
@@ -71,7 +71,7 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
         const isToday = today === key;
         return <button key={key} type="button" aria-pressed={selected === key} aria-current={isToday ? "date" : undefined}
           aria-label={`${key}; тренировок: ${entry?.count ?? 0}${phaseLabels ? `; ${phaseLabels}` : ""}`} onClick={() => onSelect(selected === key ? "" : key)}
-          className={`flex min-h-11 flex-col items-center gap-0.5 rounded-lg border py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-slate-200"} ${isToday ? "ring-2 ring-inset ring-[#d68cff]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
+          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-1 text-sm ${selected === key ? "border-forest bg-mint" : "border-transparent"} ${isToday ? "ring-1 ring-inset ring-[var(--chart-accent)]" : ""} ${isToday || entry ? "font-bold text-forest" : ""}`}>
           {index + 1}
           <span className="flex w-full flex-wrap justify-center gap-0.5">
             {markers.map(marker => <PhaseMarker key={marker.label} marker={marker} />)}
@@ -85,6 +85,6 @@ export default function WorkoutCalendar({ workouts, selected, onSelect }: {
         {marker.label}
       </li>)}
     </ul>
-    {selected && <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm"><span>{parseDay(selected)?.toLocaleDateString("ru-RU")} · записей: {workoutsByDay.get(selected)?.count ?? 0}</span><button type="button" onClick={() => onSelect("")} className="font-bold text-forest">Показать все</button></div>}
+    {selected && <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm"><span>{parseDay(selected)?.toLocaleDateString("ru-RU")} · записей: {workoutsByDay.get(selected)?.count ?? 0}</span><button type="button" onClick={() => onSelect("")} className="min-h-11 rounded-lg px-2 font-bold text-forest">Показать все</button></div>}
   </section>;
 }

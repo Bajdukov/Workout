@@ -30,7 +30,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await db.foodEntry.deleteMany({ where: { id } });
-  if (result.count === 0) return NextResponse.json({ error: "Запись не найдена" }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  const entry = await db.$transaction(async tx => {
+    const snapshot = await tx.foodEntry.findUnique({ where: { id } });
+    if (!snapshot) return null;
+    await tx.foodEntry.delete({ where: { id } });
+    return snapshot;
+  });
+  if (!entry) return NextResponse.json({ error: "Запись не найдена" }, { status: 404 });
+  return NextResponse.json({ ok: true, entry });
 }

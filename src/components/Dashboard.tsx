@@ -6,8 +6,9 @@ import ProgressChart from "./ProgressChart";
 import DiaryHeader from "./DiaryHeader";
 import ConfirmDialog from "./ConfirmDialog";
 import EditorDialog from "./EditorDialog";
-import RestTimer from "./RestTimer";
+import UndoToast from "./UndoToast";
 import WorkoutCalendar from "./WorkoutCalendar";
+import { restoreRequest, useUndoAction } from "@/lib/useUndoAction";
 import { dayKey, parseDay } from "@/lib/dates";
 import { isWorkoutPhase, WORKOUT_PHASE_KEYS, WORKOUT_PHASES } from "@/lib/workoutPhases";
 import type { WorkoutPhase } from "@prisma/client";
@@ -20,6 +21,8 @@ type Workout = {
   title: string;
   notes: string | null;
   phase: WorkoutPhase | null;
+  status?: string;
+  userId?: string | null;
   exercises: {
     id: string;
     name: string;
@@ -27,8 +30,8 @@ type Workout = {
   }[];
 };
 
-type CatalogExercise = { id: string; name: string; muscle: string };
-type WorkoutTemplate = { id: string; title: string; exercises: { name: string; sets: { weight: number; reps: number }[] }[] };
+type CatalogExercise = { id: string; name: string; muscle: string; createdAt?: string };
+type WorkoutTemplate = { id: string; title: string; createdAt?: string; exercises: { name: string; sets: { weight: number; reps: number }[] }[] };
 type SetDraft = { weight: string; reps: string };
 type ExerciseDraft = { id: number; name: string; muscle: string; sets: SetDraft[] };
 type WorkoutDraft = { title: string; date: string; notes: string; exerciseDrafts: ExerciseDraft[]; phase?: WorkoutPhase | null };
@@ -70,13 +73,18 @@ export default function Dashboard({
   const [phase, setPhase] = useState<WorkoutPhase | null>(null);
   const [calendarDay, setCalendarDay] = useState("");
   const [exerciseDrafts, setExerciseDrafts] = useState<ExerciseDraft[]>([emptyExercise(1)]);
+  const exerciseDraftsRef = useRef(exerciseDrafts);
+  exerciseDraftsRef.current = exerciseDrafts;
   const [workoutError, setWorkoutError] = useState("");
   const [saving, setSaving] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const [addingExercise, setAddingExercise] = useState(false);
+  const [deletingExerciseId, setDeletingExerciseId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [confirmation, setConfirmation] = useState<{ message: string; run: () => void } | null>(null);
+  const { action: undoAction, busy: undoBusy, error: undoError, offer: offerUndo, undo: undoDelete, dismiss: dismissUndo } = useUndoAction();
+  const { action: draftUndoAction, busy: draftUndoBusy, error: draftUndoError, offer: offerDraftUndo, undo: undoDraftDelete, dismiss: dismissDraftUndo } = useUndoAction();
   const initialDraft = useRef("");
   const list = calendarDay ? workouts.filter(workout => workout.day === calendarDay) : workouts;
   const draft = JSON.stringify({ title, date, notes, exerciseDrafts, phase });
@@ -141,6 +149,7 @@ export default function Dashboard({
   }
 
   async function prepareForm(workout?: Workout | WorkoutTemplate, copy = false) {
+    dismissDraftUndo();
     setShowForm(true);
     setShowWorkoutDetails(false);
     setWorkoutError("");
@@ -214,12 +223,22 @@ export default function Dashboard({
     }
   }
 
-  async function deleteTemplate(id: string) {
+  async function deleteTemplate(template: WorkoutTemplate) {
     setTemplateError("");
     try {
-      const response = await fetch(`/api/workout-templates/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error();
-      setTemplates(current => current.filter(template => template.id !== id));
+      const response = await fetch(`/api/workout-templates/${template.id}`, { method: "DELETE" });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.template) throw new Error();
+      const snapshot: WorkoutTemplate = data.template;
+      setTemplates(current => current.filter(item => item.id !== snapshot.id));
+      offerUndo(`Шаблон «${snapshot.title}» удалён.`, async () => {
+        const restoredData = await restoreRequest("/api/workout-templates", { restore: true, ...snapshot });
+        const restored: WorkoutTemplate = restoredData.template;
+        setTemplates(current => [restored, ...current.filter(item => item.id !== restored.id)]
+          .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")));
+        setNotice("Шаблон восстановлен.");
+        router.refresh();
+      });
     } catch {
       setTemplateError("Не удалось удалить шаблон.");
     }
@@ -244,7 +263,20 @@ export default function Dashboard({
   }
 
   function removeExerciseDraft(id: number) {
-    setExerciseDrafts(current => current.length > 1 ? current.filter(item => item.id !== id) : current);
+    const current = exerciseDraftsRef.current;
+    const index = current.findIndex(item => item.id === id);
+    if (current.length <= 1 || index < 0) return;
+    const snapshot = current[index];
+    setExerciseDrafts(items => items.filter(item => item.id !== id));
+    offerDraftUndo(`Упражнение «${snapshot.name || "Без названия"}» удалено из черновика.`, async () => {
+      if (exerciseDraftsRef.current.length >= 20) throw new Error("В черновике уже максимум 20 упражнений. Удали лишнее и попробуй ещё раз.");
+      setExerciseDrafts(items => {
+        if (items.some(item => item.id === snapshot.id)) return items;
+        const restored = [...items];
+        restored.splice(Math.min(index, restored.length), 0, snapshot);
+        return restored;
+      });
+    });
   }
 
   function addSet(exerciseId: number) {
@@ -254,13 +286,25 @@ export default function Dashboard({
   }
 
   function removeSet(exerciseId: number, setIndex: number) {
-    setExerciseDrafts(current => current.map(exercise => exercise.id === exerciseId && exercise.sets.length > 1
-      ? { ...exercise, sets: exercise.sets.filter((_, index) => index !== setIndex) }
-      : exercise));
+    const exercise = exerciseDraftsRef.current.find(item => item.id === exerciseId);
+    if (!exercise || exercise.sets.length <= 1 || !exercise.sets[setIndex]) return;
+    const snapshot = exercise.sets[setIndex];
+    setExerciseDrafts(current => current.map(item => item.id === exerciseId
+      ? { ...item, sets: item.sets.filter((_, index) => index !== setIndex) }
+      : item));
+    offerDraftUndo(`Подход ${setIndex + 1} удалён из упражнения «${exercise.name || "Без названия"}».`, async () => {
+      const latest = exerciseDraftsRef.current.find(item => item.id === exerciseId);
+      if (!latest) throw new Error("Упражнение больше нет в черновике. Восстановить подход не удалось.");
+      if (latest.sets.length >= 30) throw new Error("В упражнении уже максимум 30 подходов. Удали лишний и попробуй ещё раз.");
+      setExerciseDrafts(current => current.map(item => item.id === exerciseId ? {
+        ...item,
+        sets: [...item.sets.slice(0, setIndex), { ...snapshot }, ...item.sets.slice(setIndex)],
+      } : item));
+    });
   }
 
   async function addCatalogExercise() {
-    if (addingExercise || loadingCatalog) return;
+    if (addingExercise || deletingExerciseId || loadingCatalog) return;
     setExerciseError("");
     setExerciseNotice("");
     if (newExercise.trim().length < 2) {
@@ -285,6 +329,36 @@ export default function Dashboard({
       setExerciseError("Не удалось добавить упражнение.");
     } finally {
       setAddingExercise(false);
+    }
+  }
+
+  async function deleteCatalogExercise(exercise: CatalogExercise) {
+    if (addingExercise || deletingExerciseId) return;
+    setExerciseError("");
+    setExerciseNotice("");
+    setDeletingExerciseId(exercise.id);
+    try {
+      const response = await fetch(`/api/exercises/${encodeURIComponent(exercise.id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setExerciseError(data?.error || "Не удалось удалить упражнение. Попробуй ещё раз.");
+        return;
+      }
+      if (!data?.exercise) throw new Error();
+      const snapshot: CatalogExercise = data.exercise;
+      setCatalog(current => current.filter(item => item.id !== snapshot.id));
+      offerUndo(`Упражнение «${snapshot.name}» удалено из каталога.`, async () => {
+        const restoredData = await restoreRequest("/api/exercises", { restore: true, ...snapshot });
+        const restored: CatalogExercise = restoredData.exercise;
+        setCatalog(current => [...current.filter(item => item.id !== restored.id), restored].sort((a, b) => a.name.localeCompare(b.name, "ru")));
+        setExerciseDrafts(current => current.map(item => item.name === restored.name ? { ...item, muscle: restored.muscle } : item));
+        setExerciseNotice(`Упражнение «${restored.name}» восстановлено.`);
+        router.refresh();
+      });
+    } catch {
+      setExerciseError("Не удалось удалить упражнение. Проверь соединение и попробуй ещё раз.");
+    } finally {
+      setDeletingExerciseId(null);
     }
   }
 
@@ -339,6 +413,7 @@ export default function Dashboard({
           .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)));
         setEditingWorkoutId(null);
         setShowForm(false);
+        dismissDraftUndo();
         if (calendarDay) setCalendarDay(saved.day);
         setNotice("Тренировка сохранена.");
         setExerciseDrafts([emptyExercise(Date.now())]);
@@ -354,48 +429,66 @@ export default function Dashboard({
   }
 
   async function deleteWorkout(id: string) {
+    if (!workouts.some(item => item.id === id)) return;
     setActionError("");
     try {
       const response = await fetch(`/api/workouts/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error();
-      setWorkouts(current => current.filter(workout => workout.id !== id));
-      if (editingWorkoutId === id) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.workout) throw new Error();
+      const snapshot: Workout = data.workout;
+      setWorkouts(current => current.filter(item => item.id !== snapshot.id));
+      if (editingWorkoutId === snapshot.id) {
         setEditingWorkoutId(null);
         setShowForm(false);
+        dismissDraftUndo();
       }
+      offerUndo(`Тренировка «${snapshot.title}» удалена.`, async () => {
+        const restoredData = await restoreRequest("/api/workouts", { restore: true, ...snapshot, date: snapshot.day });
+        const restored: Workout = restoredData.workout;
+        setWorkouts(current => [restored, ...current.filter(item => item.id !== restored.id)]
+          .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)));
+        setNotice("Тренировка восстановлена.");
+        router.refresh();
+      });
       router.refresh();
     } catch { setActionError("Не удалось удалить тренировку. Попробуй ещё раз."); }
   }
 
   const editorDay = date === dayKey() ? "Сегодня" : parseDay(date)?.toLocaleDateString("ru-RU") ?? "Укажи дату";
 
-  return <main className="min-h-screen pb-12">
+  return <main className="app-main min-h-screen">
     <DiaryHeader title="Дневник тренировок" page="/dashboard" onNavigate={() => {
       if (saving) return false;
       if (!dirty) return true;
       discardOr(() => {
         try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* Хранилище недоступно. */ }
         setShowForm(false);
+        dismissDraftUndo();
         router.push("/nutrition");
       });
       return false;
     }}>
-      <button onClick={openCatalog} aria-haspopup="dialog" className="rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest">Упражнения</button>
+      <button type="button" onClick={openCatalog} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-3 py-2 text-sm font-bold text-forest">Упражнения</button>
+      <button type="button" disabled={saving} onClick={() => openForm()} aria-haspopup="dialog" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent bg-forest px-3 py-2 text-sm font-bold text-white">+ Тренировка</button>
     </DiaryHeader>
 
-    <div className="mx-auto max-w-6xl px-5">
-      {notice && !showCatalog && !showForm && <div className="mt-4 flex justify-between rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")}>×</button></div>}
-      {actionError && <p role="alert" className="alert-error mt-4 rounded-xl px-4 py-2 text-sm">{actionError}</p>}
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="stat-accent rounded-2xl p-5 text-white shadow-card"><p className="text-sm opacity-75">Тренировок</p><p className="mt-2 text-4xl font-black">{workouts.length}</p><p className="mt-1 text-sm opacity-75">за всё время</p></div>
-        <div className="rounded-2xl bg-white p-5 shadow-card"><p className="text-sm text-muted">Общий объём</p><p className="mt-2 text-4xl font-black">{Math.round(currentTotalVolume).toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-muted">кг × повторения</p></div>
-        <div className="stat-soft rounded-2xl p-5 shadow-card"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
+    {!showCatalog && !showForm && <UndoToast action={undoAction} busy={undoBusy} error={undoError} onUndo={() => void undoDelete()} onDismiss={dismissUndo} />}
+    <div className="page-container mx-auto max-w-6xl">
+      {notice && !showCatalog && !showForm && <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-mint px-4 py-2 text-sm text-forest"><p role="status">{notice}</p><button type="button" aria-label="Скрыть уведомление" onClick={() => setNotice("")} className="min-h-11 min-w-11 shrink-0 rounded-lg">×</button></div>}
+      {actionError && <p role="alert" className="alert-error mt-4 rounded-xl px-4 py-3 text-sm">{actionError}</p>}
+      <section aria-label="Сводка тренировок" className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
+        <div className="stat-accent rounded-2xl p-4 text-white shadow-card sm:p-5"><p className="text-sm opacity-80">Тренировок</p><p className="mt-2 text-3xl font-black sm:text-4xl">{workouts.length}</p><p className="mt-1 text-sm opacity-80">за всё время</p></div>
+        <div className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5"><p className="text-sm text-muted">Общий объём</p><p className="mt-2 break-words text-3xl font-black sm:text-4xl">{Math.round(currentTotalVolume).toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-muted">кг × повторения</p></div>
+        <div className="stat-soft col-span-2 rounded-2xl p-4 shadow-card sm:col-span-1 sm:p-5"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
       </section>
 
-      <section className="mt-8 rounded-2xl bg-white p-5 shadow-card"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
-      <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
+      <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)] lg:items-stretch">
+        <section className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5 lg:h-full"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
+        <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
+      </div>
 
-      {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise} onClose={() => setShowCatalog(false)}>
+      {showCatalog && <EditorDialog title="Мои упражнения" busy={addingExercise || deletingExerciseId !== null} onClose={() => setShowCatalog(false)}>
+        <UndoToast action={undoAction} busy={undoBusy} error={undoError} onUndo={() => void undoDelete()} onDismiss={dismissUndo} inline />
         <div className="grid gap-2 sm:grid-cols-2">
           <input type="search" value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)} aria-label="Поиск по упражнениям" placeholder="Поиск по упражнениям" className="min-h-11 min-w-0 w-full rounded-xl border border-slate-200 px-3 py-2.5" />
           <select value={catalogCategory} onChange={event => setCatalogCategory(event.target.value)} aria-label="Фильтр по категории" className="min-h-11 min-w-0 w-full rounded-xl border border-slate-200 px-3 py-2.5">
@@ -403,12 +496,12 @@ export default function Dashboard({
             {CATEGORIES.map(category => <option key={category}>{category}</option>)}
           </select>
         </div>
-        <button type="button" disabled={addingExercise} aria-expanded={showCatalogForm} aria-controls="catalog-new-exercise"
+        <button type="button" disabled={addingExercise || deletingExerciseId !== null} aria-expanded={showCatalogForm} aria-controls="catalog-new-exercise"
           onClick={() => setShowCatalogForm(open => !open)} className="mt-2 min-h-11 rounded-xl px-2 text-sm font-bold text-forest">
           {showCatalogForm ? "− Скрыть форму" : "+ Новое упражнение"}
         </button>
         <form id="catalog-new-exercise" hidden={!showCatalogForm} onSubmit={event => { event.preventDefault(); void addCatalogExercise(); }} className="mt-2 rounded-xl border border-slate-200 p-3">
-          <fieldset disabled={addingExercise || loadingCatalog} className="flex min-w-0 flex-col gap-2 sm:flex-row">
+          <fieldset disabled={addingExercise || deletingExerciseId !== null || loadingCatalog} className="flex min-w-0 flex-col gap-2 sm:flex-row">
             <input value={newExercise} onChange={event => setNewExercise(event.target.value)} aria-label="Название упражнения" maxLength={100} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2" placeholder="Название упражнения" />
             <select value={newMuscle} onChange={event => setNewMuscle(event.target.value)} aria-label="Категория нового упражнения" className="min-h-11 min-w-0 rounded-xl border border-slate-200 px-3 py-2">
               {CATEGORIES.map(category => <option key={category}>{category}</option>)}
@@ -427,22 +520,29 @@ export default function Dashboard({
               <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-bold text-muted">{group.exercises.length}</span>
             </div>
             <ul className="mt-2 space-y-1.5">
-              {group.exercises.map(item => <li key={item.id} className="[overflow-wrap:anywhere] rounded-lg bg-slate-50 px-3 py-2 text-sm">{item.name}</li>)}
+              {group.exercises.map(item => <li key={item.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+                <button type="button" disabled={addingExercise || deletingExerciseId !== null} aria-label={`Удалить упражнение ${item.name}`} aria-busy={deletingExerciseId === item.id} title={deletingExerciseId === item.id ? "Удаляем…" : "Удалить упражнение"} onClick={() => setConfirmation({ message: `Удалить упражнение «${item.name}» из базы? Сохранённые тренировки и подходы не изменятся.`, run: () => void deleteCatalogExercise(item) })} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-red-400 hover:bg-red-500/10">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                    <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
+                  </svg>
+                </button>
+              </li>)}
             </ul>
           </section>)}
         </div>
       </EditorDialog>}
 
-      <div className="mt-10 flex items-center justify-between"><div><h2 className="text-2xl font-black">Твои тренировки</h2><p className="mt-1 text-muted">История и заметки о прогрессе</p></div><button onClick={() => openForm()} aria-haspopup="dialog" className="rounded-xl bg-forest px-4 py-3 font-bold text-white">+ Новая</button></div>
+      <div className="mt-8"><h2 className="text-2xl font-black">Твои тренировки</h2><p className="mt-1 text-sm text-muted">История и заметки о прогрессе</p></div>
 
-      {templates.length > 0 && <details className="mt-4 rounded-xl bg-white p-4">
-        <summary className="cursor-pointer font-bold text-forest">Шаблоны тренировок ({templates.length})</summary>
+      {templates.length > 0 && <details className="mt-4 rounded-2xl bg-white p-4 shadow-card">
+        <summary className="flex min-h-11 items-center font-bold text-forest">Шаблоны тренировок ({templates.length})</summary>
         <ul className="mt-3 space-y-3">
-          {templates.map(template => <li key={template.id} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="break-all">{template.title}</span>
-            <div className="flex gap-2">
-              <button disabled={saving} onClick={() => openForm(template, true)} className="rounded-lg border border-forest px-3 py-2 text-sm text-forest">Использовать</button>
-               <button onClick={() => setConfirmation({ message: "Удалить шаблон? Тренировки сохранятся.", run: () => void deleteTemplate(template.id) })} className="px-3 py-2 text-sm text-red-400">Удалить</button>
+          {templates.map(template => <li key={template.id} className="grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+            <span className="min-w-0 break-words font-bold">{template.title}</span>
+            <div className="template-actions grid min-w-0 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2 sm:flex">
+              <button type="button" disabled={saving} onClick={() => openForm(template, true)} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Использовать</button>
+              <button type="button" onClick={() => setConfirmation({ message: "Удалить шаблон? Тренировки сохранятся.", run: () => void deleteTemplate(template) })} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400">Удалить</button>
             </div>
           </li>)}
         </ul>
@@ -451,13 +551,14 @@ export default function Dashboard({
       {showForm && <EditorDialog
         title={editingWorkoutId ? "Редактировать тренировку" : "Новая тренировка"}
         busy={saving}
-        onClose={() => discardOr(() => setShowForm(false))}
+        onClose={() => discardOr(() => { setShowForm(false); dismissDraftUndo(); })}
         footer={<>
           {notice === "Несохранённый черновик восстановлен." && <p role="status" className="mb-2 text-sm text-forest">{notice}</p>}
           {workoutError && <p role="alert" className="alert-error mb-3 rounded-xl px-4 py-3 text-sm font-bold">{workoutError}</p>}
-          <button type="button" disabled={saving || loadingCatalog} onClick={saveWorkout} className="w-full rounded-xl bg-forest px-4 py-3 font-bold text-white sm:ml-auto sm:block sm:w-auto">{saving ? "Сохраняем…" : editingWorkoutId ? "Сохранить изменения" : "Сохранить тренировку"}</button>
+          <button type="button" disabled={saving || loadingCatalog} onClick={saveWorkout} className="min-h-11 w-full rounded-xl bg-forest px-4 py-3 font-bold text-white sm:ml-auto sm:block sm:w-auto">{saving ? "Сохраняем…" : editingWorkoutId ? "Сохранить изменения" : "Сохранить тренировку"}</button>
         </>}
       >
+        <UndoToast action={draftUndoAction} busy={draftUndoBusy} error={draftUndoError} onUndo={() => void undoDraftDelete()} onDismiss={dismissDraftUndo} inline />
         <fieldset disabled={saving} className="w-full min-w-0">
           <button type="button" aria-expanded={showWorkoutDetails} aria-controls="workout-details"
             onClick={() => setShowWorkoutDetails(open => !open)}
@@ -509,7 +610,7 @@ export default function Dashboard({
                   {exerciseDrafts.length > 1 && <button type="button" onClick={() => removeExerciseDraft(exercise.id)}
                     className="h-11 w-11 shrink-0 rounded-lg text-lg text-muted" aria-label="Удалить упражнение">×</button>}
                 </div>
-                <div className="relative mt-2 rounded-xl focus-within:ring-2 focus-within:ring-[#d68cff]">
+                <div className="relative mt-2 rounded-xl focus-within:ring-2 focus-within:ring-[var(--chart-accent)]">
                   <span aria-hidden="true" className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-bold sm:hidden">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{exercise.name || "Выбери упражнение"}</span>
                     <span className="shrink-0 text-forest">▾</span>
@@ -543,38 +644,40 @@ export default function Dashboard({
           <button type="button" disabled={exerciseDrafts.length >= 20} onClick={addExerciseDraft}
             className="mt-4 min-h-11 w-full rounded-xl border border-forest px-3 py-2.5 text-sm font-bold text-forest sm:w-auto">+ Добавить упражнение</button>
         </fieldset>
-        <RestTimer />
       </EditorDialog>}
 
       {confirmation && <ConfirmDialog message={confirmation.message} onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); confirmation.run(); }} />}
 
-      <section className="mt-5 space-y-3">
-        {list.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-muted">{calendarDay ? "На эту дату тренировок нет." : "Тренировок пока нет."}</p>}
-        {list.map(workout => <article key={workout.id} className="rounded-2xl bg-white p-5 shadow-card">
+      <section aria-label="История тренировок" className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-2">
+        {list.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-muted sm:p-10 xl:col-span-2">
+          <p>{calendarDay ? "На эту дату тренировок нет." : "Тренировок пока нет."}</p>
+          <button type="button" disabled={saving} onClick={() => openForm()} className="mt-4 min-h-11 rounded-xl bg-forest px-4 py-2 font-bold text-white">{calendarDay ? "Добавить на эту дату" : "Создать тренировку"}</button>
+        </div>}
+        {list.map(workout => <article key={workout.id} className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-forest">{parseDay(workout.day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</p>
-           <h3 className="mt-1 break-words text-xl font-black">{workout.title}</h3>
-           {workout.phase && <p className="mt-1 text-sm" style={{ color: WORKOUT_PHASES[workout.phase].color }}>{WORKOUT_PHASES[workout.phase].label} неделя</p>}
+          <h3 className="mt-1 break-words text-xl font-black">{workout.title}</h3>
+          {workout.phase && <p className="mt-1 text-sm" style={{ color: WORKOUT_PHASES[workout.phase].color }}>{WORKOUT_PHASES[workout.phase].label} неделя</p>}
           <details className="mt-3 rounded-xl bg-slate-50 p-3">
-            <summary className="cursor-pointer text-sm font-bold text-forest">Упражнения и подходы ({workout.exercises.length})</summary>
-            {workout.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-muted">{workout.notes}</p>}
+            <summary className="flex min-h-11 items-center text-sm font-bold text-forest">Упражнения и подходы ({workout.exercises.length})</summary>
+            {workout.notes && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{workout.notes}</p>}
             <ul className="mt-3 space-y-3">
               {workout.exercises.map(exercise => <li key={exercise.id}>
-                <p className="font-bold">{exercise.name}</p>
-                <ol className="mt-1 list-inside list-decimal text-sm text-muted">
+                <p className="break-words font-bold">{exercise.name}</p>
+                <ol className="mt-1 list-inside list-decimal text-sm leading-relaxed text-muted">
                   {[...exercise.sets].sort((a, b) => a.setNumber - b.setNumber).map(set => <li key={set.id}>{set.weight} кг × {set.reps} повт.</li>)}
                 </ol>
               </li>)}
             </ul>
           </details>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button disabled={saving} onClick={() => openForm(workout)} className="rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
-            <button disabled={saving} onClick={() => openForm(workout, true)} className="rounded-lg px-3 py-2 text-sm font-bold text-forest">Повторить</button>
-            <button disabled={savingTemplate} onClick={() => saveTemplate(workout.id)} className="rounded-lg px-3 py-2 text-sm font-bold text-forest">Сохранить как шаблон</button>
-            <button disabled={saving} onClick={() => setConfirmation({ message: "Удалить тренировку и её подходы?", run: () => void deleteWorkout(workout.id) })} className="rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10">Удалить</button>
+          <div className="workout-actions mt-4 grid min-w-0 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button type="button" disabled={saving} onClick={() => openForm(workout)} className="min-h-11 rounded-lg border border-forest px-3 py-2 text-sm font-bold text-forest">Редактировать</button>
+            <button type="button" disabled={saving} onClick={() => openForm(workout, true)} className="min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest">Повторить</button>
+            <button type="button" disabled={savingTemplate} onClick={() => saveTemplate(workout.id)} className="col-span-2 min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-forest sm:col-span-1">Сохранить как шаблон</button>
+            <button type="button" disabled={saving} onClick={() => setConfirmation({ message: "Удалить тренировку и её подходы?", run: () => void deleteWorkout(workout.id) })} className="col-span-2 min-h-11 rounded-lg px-3 py-2 text-sm font-bold text-red-400 hover:bg-red-500/10 sm:col-span-1">Удалить</button>
           </div>
         </article>)}
       </section>
-      <footer className="mt-8"><a href="/api/export" download className="inline-block rounded-xl border border-forest px-3 py-2 text-sm font-bold text-forest">Экспорт дневника (JSON)</a></footer>
+      <footer className="mt-8"><a href="/api/export" download className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest px-3 py-2 text-center text-sm font-bold text-forest">Экспорт дневника (JSON)</a></footer>
     </div>
   </main>;
 }

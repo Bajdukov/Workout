@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { numberOrZero } from "@/lib/food";
 import { dayKey, parseDay, shiftDay } from "@/lib/dates";
 import { MEALS, nutritionTotals } from "@/lib/nutrition";
-import { finiteNumber, record } from "@/lib/validation";
+import { restoreWriteError } from "@/lib/restoreResponse";
+import { finiteNumber, idString, jsonDate, record } from "@/lib/validation";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -25,8 +26,50 @@ export async function GET(request: Request) {
   return NextResponse.json({ from, through: date, totals, loggedDays: new Set(entries.map(entry => dayKey(entry.date))).size });
 }
 
+async function restoreEntry(body: Record<string, unknown>) {
+  const id = idString(body.id);
+  const createdAt = jsonDate(body.createdAt);
+  const start = parseDay(body.date);
+  const grams = finiteNumber(body.grams);
+  const rawProductId = body.productId;
+  const productId = rawProductId == null ? null : idString(rawProductId);
+  const name = typeof body.productName === "string" ? body.productName.trim() : "";
+  const values = {
+    calories100g: finiteNumber(body.calories100g),
+    protein100g: finiteNumber(body.protein100g),
+    fat100g: finiteNumber(body.fat100g),
+    carbs100g: finiteNumber(body.carbs100g),
+  };
+  if (!id || !createdAt || !start || !(grams > 0) || !MEALS.some(item => item === body.meal) || (rawProductId != null && !productId) || !name || Object.values(values).some(value => !Number.isFinite(value) || value < 0)) {
+    return NextResponse.json({ error: "Укажи корректный снимок записи питания." }, { status: 400 });
+  }
+
+  // Если продукт отдельно удалили, запись всё равно восстанавливается со своим снимком БЖУ.
+  const product = productId ? await db.foodProduct.findUnique({ where: { id: productId }, select: { id: true } }) : null;
+  try {
+    const entry = await db.foodEntry.create({
+      data: {
+        id,
+        createdAt,
+        date: start,
+        meal: String(body.meal),
+        grams,
+        productId: product?.id ?? null,
+        productName: name,
+        ...values,
+      },
+    });
+    return NextResponse.json({ entry }, { status: 201 });
+  } catch (error) {
+    const response = restoreWriteError(error);
+    if (response) return response;
+    throw error;
+  }
+}
+
 export async function POST(request: Request) {
   const body = record(await request.json().catch(() => null));
+  if (body?.restore === true) return restoreEntry(body);
   const start = parseDay(body?.date);
   if (!body || !start) return NextResponse.json({ error: "Укажи корректную дату." }, { status: 400 });
   const grams = finiteNumber(body.grams);

@@ -16,7 +16,6 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
   useLayoutEffect(() => {
     const element = dialog.current;
     const opener = document.activeElement;
-    element?.showModal();
     const viewport = window.visualViewport;
     const mobile = window.matchMedia("(max-width: 639px)");
     let frame = 0;
@@ -24,6 +23,8 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
     function fitVisibleViewport() {
       if (!element || !viewport || !mobile.matches) return;
       element.style.setProperty("--editor-top", `${viewport.offsetTop}px`);
+      element.style.setProperty("--editor-left", `${viewport.offsetLeft}px`);
+      element.style.setProperty("--editor-width", `${viewport.width}px`);
       element.style.setProperty("--editor-height", `${viewport.height}px`);
     }
 
@@ -43,6 +44,7 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
     }
 
     fitVisibleViewport();
+    element?.showModal();
     viewport?.addEventListener("resize", keepFieldVisible);
     viewport?.addEventListener("scroll", fitVisibleViewport);
     return () => {
@@ -66,15 +68,15 @@ export default function EditorDialog({ title, onClose, busy, children, footer }:
       event.preventDefault();
       if (!busy) onClose();
     }}
-    className="editor-dialog m-auto w-full max-w-3xl overflow-hidden bg-white p-0 text-[#edf2f7] shadow-card backdrop:bg-black/70 sm:w-[calc(100%-1rem)] sm:rounded-2xl sm:border sm:border-slate-200"
+    className="editor-dialog m-auto w-full max-w-3xl overflow-hidden bg-white p-0 text-[var(--text-primary)] shadow-card backdrop:bg-black/70 sm:w-[calc(100%-1rem)] sm:rounded-3xl sm:border sm:border-slate-200"
   >
-    <header className="editor-dialog-header flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 sm:px-6 sm:py-3">
+    <header className="editor-dialog-header flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 sm:px-6 sm:py-3">
       <h2 id={titleId} className="min-w-0 break-words font-black sm:text-lg">{title}</h2>
       <button type="button" disabled={busy} onClick={onClose} className="min-h-11 shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-muted">Закрыть ×</button>
     </header>
     <div ref={body} className="editor-dialog-body min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain px-3 py-4 sm:px-6">
       {children}
     </div>
-    {footer && <footer className="editor-dialog-footer shrink-0 border-t border-slate-200 px-3 py-3 sm:px-6">{footer}</footer>}
+    {footer && <footer className="editor-dialog-footer shrink-0 border-t border-slate-200 bg-slate-50 px-3 py-3 sm:px-6">{footer}</footer>}
   </dialog>;
 }
