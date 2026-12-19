@@ -482,8 +482,8 @@ export default function Dashboard({
         <div className="stat-soft col-span-2 rounded-2xl p-4 shadow-card sm:col-span-1 sm:p-5"><p className="text-sm text-forest">Последняя тренировка</p><p className="mt-2 text-2xl font-black">{workouts[0] ? parseDay(workouts[0].day)?.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "Пока нет"}</p></div>
       </section>
 
-      <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
-        <section className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
+      <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)] lg:items-stretch">
+        <section className="min-w-0 rounded-2xl bg-white p-4 shadow-card sm:p-5 lg:h-full"><h2 className="text-xl font-black">Прогресс</h2><ProgressChart workouts={workouts} /></section>
         <WorkoutCalendar workouts={workouts} selected={calendarDay} onSelect={setCalendarDay} />
       </div>
 
